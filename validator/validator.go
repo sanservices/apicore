@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/go-playground/validator/v10"
-	"github.com/sanservices/apicore/errs"
+	"github.com/sanservices/apicore/v2/errs"
 
 	"github.com/go-playground/locales/en"
 	ut "github.com/go-playground/universal-translator"

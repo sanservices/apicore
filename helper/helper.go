@@ -6,7 +6,7 @@ import (
 	"net/http"
 
 	"github.com/labstack/echo/v5"
-	"github.com/sanservices/apicore/errs"
+	"github.com/sanservices/apicore/v2/errs"
 )
 
 // httpResponse standard json response

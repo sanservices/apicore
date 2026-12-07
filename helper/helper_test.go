@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/sanservices/apicore/errs"
+	"github.com/sanservices/apicore/v2/errs"
 )
 
 func TestToServiceError(t *testing.T) {

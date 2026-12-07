@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	"github.com/labstack/echo/v5"
-	"github.com/sanservices/apicore/internal/reqctx"
+	"github.com/sanservices/apicore/v2/internal/reqctx"
 	logger "github.com/sanservices/apilogger/v2"
 )
 

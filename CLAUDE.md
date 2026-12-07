@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-`github.com/sanservices/apicore` is a small Go library (not a service) of shared building blocks for SanServices REST microservices built on **Echo v5** (`github.com/labstack/echo/v5`, handlers take `*echo.Context`) and `github.com/sanservices/apilogger/v2`. Consumers import the packages directly; there is no `main`.
+`github.com/sanservices/apicore/v2` is a small Go library (not a service) of shared building blocks for SanServices REST microservices built on **Echo v5** (`github.com/labstack/echo/v5`, handlers take `*echo.Context`) and `github.com/sanservices/apilogger/v2`. Consumers import the packages directly; there is no `main`.
 
 ## Commands
 
