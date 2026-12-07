@@ -1,57 +1,29 @@
 package middleware
 
 import (
-	"context"
-	"time"
+	"errors"
+	"net/http"
 
-	"github.com/dchest/uniuri"
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
+	"github.com/sanservices/apicore/internal/reqctx"
 	logger "github.com/sanservices/apilogger/v2"
 )
 
-// SetCustomHeaders sets some custom headers
+// SetCustomHeaders is a no-op kept for backwards compatibility.
+//
+// Deprecated: EnrichContext sets the X-Request-Id response header itself; remove this middleware.
 func SetCustomHeaders(next echo.HandlerFunc) echo.HandlerFunc {
-	return func(c echo.Context) error {
-		res := next(c)
-
-		id, ok := c.Request().Context().Value("x-request-id").(string)
-		if !ok {
-			id = ""
-		}
-
-		c.Response().Header().Set("X-Request-Id", id)
-
-		return res
-	}
+	return next
 }
 
 // EnrichContext enriches the context and sets context to request
 func EnrichContext(next echo.HandlerFunc) echo.HandlerFunc {
-	return func(c echo.Context) error {
+	return func(c *echo.Context) error {
 		r := c.Request()
 
-		id := r.Header.Get(logger.RequestIDKey)
-		key := r.Header.Get(logger.APIKEY)
-		session := r.Header.Get(logger.SessionIDKey)
+		ctx, id := reqctx.Enrich(r.Context(), r.Header.Get, r.RemoteAddr)
 
-		if id == "" {
-			id = uniuri.New()
-		}
-
-		addr := r.Header.Get("x-real-ip")
-		if addr == "" {
-			if r.RemoteAddr != "" {
-				addr = r.RemoteAddr
-			}
-		}
-
-		ctx := r.Context()
-
-		ctx = context.WithValue(ctx, logger.APIKEY, key)
-		ctx = context.WithValue(ctx, logger.RequestIDKey, id)
-		ctx = context.WithValue(ctx, logger.RemoteAddrKey, addr)
-		ctx = context.WithValue(ctx, logger.SessionIDKey, session)
-		ctx = context.WithValue(ctx, logger.StartTime, time.Now())
+		c.Response().Header().Set("X-Request-Id", id)
 
 		c.SetRequest(r.WithContext(ctx)) // set context to request and request to echo context
 
@@ -61,15 +33,18 @@ func EnrichContext(next echo.HandlerFunc) echo.HandlerFunc {
 
 // RequestLogger logs requests
 func RequestLogger(next echo.HandlerFunc) echo.HandlerFunc {
-	return func(c echo.Context) error {
+	return func(c *echo.Context) error {
 		r := c.Request()
 
 		// Call next handler
 		err := next(c)
-		errCode := c.Response().Status
-		httpErr, ok := err.(*echo.HTTPError)
+		errCode := http.StatusOK
 
-		if ok {
+		if resp, uErr := echo.UnwrapResponse(c.Response()); uErr == nil {
+			errCode = resp.Status
+		}
+
+		if httpErr, ok := errors.AsType[*echo.HTTPError](err); ok {
 			errCode = httpErr.Code
 		}
 

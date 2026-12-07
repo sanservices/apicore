@@ -2,15 +2,16 @@ package helper
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 	"github.com/sanservices/apicore/errs"
 )
 
 // httpResponse standard json response
 type successResponse struct {
-	Data interface{} `json:"data"`
+	Data any `json:"data"`
 }
 
 // JSON response with error
@@ -19,43 +20,65 @@ type errorResponse struct {
 }
 
 // RespondError sends a json error response
-func RespondError(c echo.Context, httpStatusCode int, respErr error) error {
-	var response errorResponse
-	if sErrs, ok := respErr.(errs.ServiceError); ok {
-		response.Errors = append(response.Errors, sErrs)
-	} else {
-		switch httpStatusCode {
-		case http.StatusBadRequest:
-			response.Errors = append(response.Errors, errs.NewInputMalformedErr(respErr))
-		default:
-			response.Errors = append(response.Errors, errs.NewInternalErr(respErr))
-		}
+func RespondError(c *echo.Context, httpStatusCode int, respErr error) error {
+	response := errorResponse{
+		Errors: []errs.ServiceError{toServiceError(httpStatusCode, respErr)},
 	}
 
 	return c.JSON(httpStatusCode, response)
 }
 
+// toServiceError converts any error into a ServiceError. Errors that already
+// are (or wrap) a ServiceError are used as-is; others are mapped by HTTP status.
+func toServiceError(httpStatusCode int, err error) errs.ServiceError {
+	if err == nil {
+		err = errors.New(http.StatusText(httpStatusCode))
+	}
+
+	var sErr errs.ServiceError
+	if errors.As(err, &sErr) {
+		return sErr
+	}
+
+	var sErrPtr *errs.ServiceError
+	if errors.As(err, &sErrPtr) && sErrPtr != nil {
+		return *sErrPtr
+	}
+
+	if httpStatusCode == http.StatusBadRequest {
+		return errs.NewInputMalformedErr(err)
+	}
+
+	return errs.NewInternalErr(err)
+}
+
 // RespondOk sends a json success response
-func RespondOk(c echo.Context, data interface{}) error {
+func RespondOk(c *echo.Context, data any) error {
 	response := &successResponse{Data: data}
 
 	return c.JSON(http.StatusOK, response)
 }
 
 // DecodeQueryParams decodes the query params into destination interface
-func DecodeQueryParams(c echo.Context, dst interface{}) error {
+//
+// Deprecated: Use *echo.Context.Bind or echo.BindQueryParams instead.
+func DecodeQueryParams(c *echo.Context, dst any) error {
 	binder := &echo.DefaultBinder{}
-	return binder.BindQueryParams(c, dst)
+	return binder.Bind(c, dst)
 }
 
 // DecodePathParams decodes the path params into destination interface
-func DecodePathParams(c echo.Context, dst interface{}) error {
+//
+// Deprecated: Use *echo.Context.Bind or echo.BindPathValues instead.
+func DecodePathParams(c *echo.Context, dst any) error {
 	binder := &echo.DefaultBinder{}
-	return binder.BindPathParams(c, dst)
+	return binder.Bind(c, dst)
 }
 
 // DecodeBody decodes the request body into destination interface
-func DecodeBody(c echo.Context, dst interface{}) error {
+//
+// Deprecated: Use *echo.Context.Bind or echo.BindBody instead.
+func DecodeBody(c *echo.Context, dst any) error {
 	data := c.Request().Body
 	decoder := json.NewDecoder(data)
 	return decoder.Decode(dst)

@@ -1,0 +1,31 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Overview
+
+`github.com/sanservices/apicore` is a small Go library (not a service) of shared building blocks for SanServices REST microservices built on **Echo v5** (`github.com/labstack/echo/v5`, handlers take `*echo.Context`) and `github.com/sanservices/apilogger/v2`. Consumers import the packages directly; there is no `main`.
+
+## Commands
+
+- Build/vet: `go build ./...` and `go vet ./...`
+- Tests: `go test ./...` (single test: `go test ./validator -run TestName`). Tests currently exist only in `validator`.
+- Releases: pushing a `v*` tag triggers `.github/workflows` to create a draft GitHub release. Versioning is by git tag (consumers `go get` the module), so breaking API changes need a new major/version tag.
+
+## Architecture
+
+Five packages that work together around one response contract:
+
+- `errs` — `ServiceError{Message, Code, Properties}` is the single error type serialized to clients. Codes are `category/detail` strings (`input/malformed`, `internal/datastore`, ...). Add new errors as a `Code*` constant plus a `New*Err` constructor in `errs/errors.go`.
+- `helper` — `RespondOk` wraps data as `{"data": ...}`; `RespondError` wraps errors as `{"errors": [ServiceError]}`. If the error passed is already an `errs.ServiceError` it is used as-is; otherwise it is converted based on the HTTP status (400 → `NewInputMalformedErr`, anything else → `NewInternalErr`). Also holds `DecodeQueryParams`/`DecodePathParams` (both just use `echo.DefaultBinder.Bind`) and `DecodeBody` (plain JSON decode).
+- `validator` — wraps go-playground/validator with English translations; field names in errors come from the `json` struct tag. `Struct`/`Var` return `errs.ServiceError` with code `input/property_errors` and per-property messages, so results can be passed straight to `helper.RespondError`. Errors for failing fields that share a json name (leaf name, not full path, e.g. `name` and `child.name`) are merged into one `PropertyError`.
+- `middleware` — Echo middlewares meant to be registered in this order by each service: `EnrichContext`, `RequestLogger` (see README example). `SetCustomHeaders` is a deprecated no-op (EnrichContext sets the header) slated for removal in the next major version. `EnrichContext` puts request id, api key, session id, remote addr and start time into the request context under `apilogger` keys (generating a request id if absent) and sets the `X-Request-Id` response header (it must be set before the handler runs, since headers can't change once the response is committed). `RequestLogger` reads the status via `echo.UnwrapResponse` (Echo v5's `Response()` is a plain `http.ResponseWriter`) and `errors.As` for `*echo.HTTPError`.
+- `internal/reqctx` — shared `Enrich` used by both `middleware.EnrichContext` and `interceptor.enrich` (request id generation, `x-real-ip`/peer address fallback, and the 5 context values); keep the transport packages thin and put new enrichment rules here.
+- `interceptor` — gRPC server interceptors mirroring `middleware` (`EnrichContext*`, `RequestLogger*`, each with `Unary`/`Stream` variants; there is no `SetCustomHeaders*` here since `EnrichContext*` sets the `x-request-id` header itself), reading incoming metadata instead of HTTP headers. Stream variants wrap the stream to override `Context()`. The logger logs the gRPC status code via `status.Code(err)`.
+
+## Gotchas
+
+- Context keys are plain strings from `apilogger` (e.g. `logger.RequestIDKey == "x-request-id"`); always use the `logger.*` constants rather than literals.
+- Use `errors.As` (not type assertions) when inspecting errors, so wrapped `ServiceError`/`HTTPError` values are recognized.
+- `RequestLogger` calls `logger.InfoWF`; the logger may need initializing before exercising it in tests.
+- README examples are the only documentation; update them when changing public function names (e.g. `DecodeParams` was renamed to `DecodeQueryParams`, a breaking change).
