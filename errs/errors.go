@@ -62,7 +62,7 @@ func NewInputMalformedErr(err error) ServiceError {
 }
 
 // NewResourceNotFoundErr is error for resource that doesn't exists
-func NewResourceNotFoundErr(rSrc string, idType, id interface{}) ServiceError {
+func NewResourceNotFoundErr(rSrc string, idType, id any) ServiceError {
 	return New(fmt.Sprintf("%s with/for %s [%v] not found", rSrc, idType, id), CodeNotFound)
 }
 

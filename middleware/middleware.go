@@ -2,32 +2,32 @@ package middleware
 
 import (
 	"context"
+	"errors"
+	"net/http"
 	"time"
 
 	"github.com/dchest/uniuri"
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 	logger "github.com/sanservices/apilogger/v2"
 )
 
-// SetCustomHeaders sets some custom headers
+// SetCustomHeaders sets some custom headers. The headers are written before
+// calling the next handler, because they cannot be changed once the response is
+// committed. The request id is only available here when EnrichContext has run
+// before this middleware; otherwise EnrichContext sets the X-Request-Id header itself.
 func SetCustomHeaders(next echo.HandlerFunc) echo.HandlerFunc {
-	return func(c echo.Context) error {
-		res := next(c)
-
-		id, ok := c.Request().Context().Value("x-request-id").(string)
-		if !ok {
-			id = ""
+	return func(c *echo.Context) error {
+		if id, ok := c.Request().Context().Value(logger.RequestIDKey).(string); ok && id != "" {
+			c.Response().Header().Set("X-Request-Id", id)
 		}
 
-		c.Response().Header().Set("X-Request-Id", id)
-
-		return res
+		return next(c)
 	}
 }
 
 // EnrichContext enriches the context and sets context to request
 func EnrichContext(next echo.HandlerFunc) echo.HandlerFunc {
-	return func(c echo.Context) error {
+	return func(c *echo.Context) error {
 		r := c.Request()
 
 		id := r.Header.Get(logger.RequestIDKey)
@@ -53,6 +53,8 @@ func EnrichContext(next echo.HandlerFunc) echo.HandlerFunc {
 		ctx = context.WithValue(ctx, logger.SessionIDKey, session)
 		ctx = context.WithValue(ctx, logger.StartTime, time.Now())
 
+		c.Response().Header().Set("X-Request-Id", id)
+
 		c.SetRequest(r.WithContext(ctx)) // set context to request and request to echo context
 
 		return next(c)
@@ -61,15 +63,18 @@ func EnrichContext(next echo.HandlerFunc) echo.HandlerFunc {
 
 // RequestLogger logs requests
 func RequestLogger(next echo.HandlerFunc) echo.HandlerFunc {
-	return func(c echo.Context) error {
+	return func(c *echo.Context) error {
 		r := c.Request()
 
 		// Call next handler
 		err := next(c)
-		errCode := c.Response().Status
-		httpErr, ok := err.(*echo.HTTPError)
+		errCode := http.StatusOK
 
-		if ok {
+		if resp, uErr := echo.UnwrapResponse(c.Response()); uErr == nil {
+			errCode = resp.Status
+		}
+
+		if httpErr, ok := errors.AsType[*echo.HTTPError](err); ok {
 			errCode = httpErr.Code
 		}
 

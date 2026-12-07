@@ -1,14 +1,16 @@
 package validator
 
 import (
-	"github.com/sanservices/apicore/errs"
-	"gopkg.in/go-playground/validator.v9"
+	"errors"
 	"reflect"
 	"strings"
 
+	"github.com/go-playground/validator/v10"
+	"github.com/sanservices/apicore/errs"
+
 	"github.com/go-playground/locales/en"
 	ut "github.com/go-playground/universal-translator"
-	engTranslations "gopkg.in/go-playground/validator.v9/translations/en"
+	engTranslations "github.com/go-playground/validator/v10/translations/en"
 )
 
 // Validator is struct for validator and translator
@@ -62,13 +64,18 @@ func NewValidator() (val *Validator) {
 }
 
 // Struct is validator wrapper for struct
-func (v *Validator) Struct(req interface{}) error {
+func (v *Validator) Struct(req any) error {
 	err := v.v.Struct(req)
 	if err == nil {
 		return nil
 	}
 
-	propErrors := v.getPropErrs("", err.(validator.ValidationErrors))
+	var vErrs validator.ValidationErrors
+	if !errors.As(err, &vErrs) {
+		return errs.NewInternalErr(err)
+	}
+
+	propErrors := v.getPropErrs("", vErrs)
 
 	return errs.ServiceError{
 		Message:    errs.MsgProps,
@@ -78,13 +85,18 @@ func (v *Validator) Struct(req interface{}) error {
 }
 
 // Var is validator wrapper for variable
-func (v *Validator) Var(propName string, val interface{}, tag string) error {
+func (v *Validator) Var(propName string, val any, tag string) error {
 	err := v.v.Var(val, tag)
 	if err == nil {
 		return nil
 	}
 
-	propErrors := v.getPropErrs(propName, err.(validator.ValidationErrors))
+	var vErrs validator.ValidationErrors
+	if !errors.As(err, &vErrs) {
+		return errs.NewInternalErr(err)
+	}
+
+	propErrors := v.getPropErrs(propName, vErrs)
 
 	return errs.ServiceError{
 		Message:    errs.MsgProps,
@@ -102,10 +114,11 @@ func (v *Validator) getPropErrs(propName string, validationErrors validator.Vali
 		}
 
 		exists := false
-		for _, p := range props {
-			if p.Property == prop {
+		for i := range props {
+			if props[i].Property == prop {
+				props[i].Messages = append(props[i].Messages, msg)
 				exists = true
-				p.Messages = append(p.Messages, msg)
+				break
 			}
 		}
 
