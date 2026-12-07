@@ -1,13 +1,12 @@
 // Package interceptor provides gRPC server interceptors equivalent to the
 // Echo middlewares in the middleware package. Register them in this order:
-// SetCustomHeaders, EnrichContext, RequestLogger (Unary and Stream variants).
+// EnrichContext, RequestLogger (Unary and Stream variants).
 package interceptor
 
 import (
 	"context"
-	"time"
 
-	"github.com/dchest/uniuri"
+	"github.com/sanservices/apicore/internal/reqctx"
 	logger "github.com/sanservices/apilogger/v2"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
@@ -23,25 +22,6 @@ type wrappedStream struct {
 
 func (w *wrappedStream) Context() context.Context { return w.ctx }
 
-// SetCustomHeadersUnary sets custom response headers (the request id). They are sent
-// before calling the handler because headers cannot change once sent. The
-// request id is only available here when EnrichContext has run before this
-// interceptor; otherwise EnrichContext sets the header itself.
-func SetCustomHeadersUnary(ctx context.Context, req any, _ *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
-	if id, ok := ctx.Value(logger.RequestIDKey).(string); ok && id != "" {
-		_ = grpc.SetHeader(ctx, metadata.Pairs(logger.RequestIDKey, id))
-	}
-	return handler(ctx, req)
-}
-
-// SetCustomHeadersStream is the streaming variant of SetCustomHeadersUnary.
-func SetCustomHeadersStream(srv any, ss grpc.ServerStream, _ *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
-	if id, ok := ss.Context().Value(logger.RequestIDKey).(string); ok && id != "" {
-		_ = ss.SetHeader(metadata.Pairs(logger.RequestIDKey, id))
-	}
-	return handler(srv, ss)
-}
-
 // enrich reads request metadata and returns a context carrying the apilogger
 // values, plus the request id.
 func enrich(ctx context.Context) (context.Context, string) {
@@ -53,24 +33,12 @@ func enrich(ctx context.Context) (context.Context, string) {
 		return ""
 	}
 
-	id := first(logger.RequestIDKey)
-	if id == "" {
-		id = uniuri.New()
+	var peerAddr string
+	if p, ok := peer.FromContext(ctx); ok && p.Addr != nil {
+		peerAddr = p.Addr.String()
 	}
 
-	addr := first("x-real-ip")
-	if addr == "" {
-		if p, ok := peer.FromContext(ctx); ok && p.Addr != nil {
-			addr = p.Addr.String()
-		}
-	}
-
-	ctx = context.WithValue(ctx, logger.APIKEY, first(logger.APIKEY))
-	ctx = context.WithValue(ctx, logger.RequestIDKey, id)
-	ctx = context.WithValue(ctx, logger.RemoteAddrKey, addr)
-	ctx = context.WithValue(ctx, logger.SessionIDKey, first(logger.SessionIDKey))
-	ctx = context.WithValue(ctx, logger.StartTime, time.Now())
-	return ctx, id
+	return reqctx.Enrich(ctx, first, peerAddr)
 }
 
 // EnrichContextUnary puts request id (generated if absent), api key, session id,

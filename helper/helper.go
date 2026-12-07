@@ -21,24 +21,35 @@ type errorResponse struct {
 
 // RespondError sends a json error response
 func RespondError(c *echo.Context, httpStatusCode int, respErr error) error {
-	var response errorResponse
-	var sErr errs.ServiceError
-	var sErrPtr *errs.ServiceError
-	switch {
-	case errors.As(respErr, &sErr):
-		response.Errors = append(response.Errors, sErr)
-	case errors.As(respErr, &sErrPtr) && sErrPtr != nil:
-		response.Errors = append(response.Errors, *sErrPtr)
-	default:
-		switch httpStatusCode {
-		case http.StatusBadRequest:
-			response.Errors = append(response.Errors, errs.NewInputMalformedErr(respErr))
-		default:
-			response.Errors = append(response.Errors, errs.NewInternalErr(respErr))
-		}
+	response := errorResponse{
+		Errors: []errs.ServiceError{toServiceError(httpStatusCode, respErr)},
 	}
 
 	return c.JSON(httpStatusCode, response)
+}
+
+// toServiceError converts any error into a ServiceError. Errors that already
+// are (or wrap) a ServiceError are used as-is; others are mapped by HTTP status.
+func toServiceError(httpStatusCode int, err error) errs.ServiceError {
+	if err == nil {
+		err = errors.New(http.StatusText(httpStatusCode))
+	}
+
+	var sErr errs.ServiceError
+	if errors.As(err, &sErr) {
+		return sErr
+	}
+
+	var sErrPtr *errs.ServiceError
+	if errors.As(err, &sErrPtr) && sErrPtr != nil {
+		return *sErrPtr
+	}
+
+	if httpStatusCode == http.StatusBadRequest {
+		return errs.NewInputMalformedErr(err)
+	}
+
+	return errs.NewInternalErr(err)
 }
 
 // RespondOk sends a json success response
@@ -49,18 +60,24 @@ func RespondOk(c *echo.Context, data any) error {
 }
 
 // DecodeQueryParams decodes the query params into destination interface
+//
+// Deprecated: Use *echo.Context.Bind or echo.BindQueryParams instead.
 func DecodeQueryParams(c *echo.Context, dst any) error {
 	binder := &echo.DefaultBinder{}
 	return binder.Bind(c, dst)
 }
 
 // DecodePathParams decodes the path params into destination interface
+//
+// Deprecated: Use *echo.Context.Bind or echo.BindPathValues instead.
 func DecodePathParams(c *echo.Context, dst any) error {
 	binder := &echo.DefaultBinder{}
 	return binder.Bind(c, dst)
 }
 
 // DecodeBody decodes the request body into destination interface
+//
+// Deprecated: Use *echo.Context.Bind or echo.BindBody instead.
 func DecodeBody(c *echo.Context, dst any) error {
 	data := c.Request().Body
 	decoder := json.NewDecoder(data)

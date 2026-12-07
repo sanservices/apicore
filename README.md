@@ -89,7 +89,9 @@ Messages for failing fields that share a json name are merged into one property.
 
 ## middleware
 
-Those middlewares should be added to echo router in every microservice
+Those middlewares should be added to echo router in every microservice, in this order: `EnrichContext`, `RequestLogger`. `EnrichContext` also sets the `X-Request-Id` response header.
+
+> `SetCustomHeaders` is deprecated and does nothing; remove it from your router.
 
 examples:
 
@@ -107,7 +109,6 @@ import (
 
 // RegisterRoutes iterates over handlers and registers them in given echo server instance
 func RegisterRoutes(e *echo.Echo, handlers []Handler) {
-	e.Use(apicoreMW.SetCustomHeaders)
 	e.Use(apicoreMW.EnrichContext)
 	e.Use(apicoreMW.RequestLogger)
 	e.Use(echoMW.Recover())
@@ -137,12 +138,10 @@ import (
 
 s := grpc.NewServer(
 	grpc.ChainUnaryInterceptor(
-		apicoreIC.SetCustomHeadersUnary,
 		apicoreIC.EnrichContextUnary,
 		apicoreIC.RequestLoggerUnary,
 	),
 	grpc.ChainStreamInterceptor(
-		apicoreIC.SetCustomHeadersStream,
 		apicoreIC.EnrichContextStream,
 		apicoreIC.RequestLoggerStream,
 	),
