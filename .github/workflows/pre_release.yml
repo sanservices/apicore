@@ -6,8 +6,34 @@ on:
       - "v*"
 
 jobs:
+    verify_module_path:
+        name: verify module path matches tag
+        runs-on: ubuntu-latest
+        steps:
+        - name: Checkout code
+          uses: actions/checkout@v4
+
+        - name: Set up Go
+          uses: actions/setup-go@v5
+          with:
+            go-version-file: go.mod
+
+        # Go refuses a v2+ tag whose go.mod module path lacks the /vN suffix (v2.0.0 shipped that
+        # way and could not be fetched), and a v0/v1 tag whose path has one. Fail before releasing.
+        - name: Check module path against the tag major version
+          run: |
+            tag="${GITHUB_REF_NAME}"
+            major="${tag%%.*}"; major="${major#v}"
+            mod="$(go list -m)"
+            if [ "$major" -ge 2 ]; then
+              case "$mod" in */v"$major") ;; *) echo "::error::tag $tag needs module path ending in /v$major, go.mod has $mod"; exit 1;; esac
+            else
+              case "$mod" in */v[0-9]*) echo "::error::tag $tag must not use a /vN module path, go.mod has $mod"; exit 1;; esac
+            fi
+
     elease_draft:
         name: release
+        needs: verify_module_path
         runs-on: ubuntu-latest
         steps:
         - name: Checkout code

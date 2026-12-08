@@ -9,8 +9,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 - Build/vet: `go build ./...` and `go vet ./...`
-- Tests: `go test ./...` (single test: `go test ./validator -run TestName`). Tests currently exist only in `validator`.
-- Releases: pushing a `v*` tag triggers `.github/workflows` to create a draft GitHub release. Versioning is by git tag (consumers `go get` the module), so breaking API changes need a new major/version tag.
+- Tests: `go test ./...` (single test: `go test ./validator -run TestName`). Tests exist for `validator`, `helper`, `middleware`, `interceptor` and `internal/reqctx` (`errs` has none); CI (`.github/workflows/ci.yml`) runs build, vet and `go test -race` on every PR.
+- Releases: pushing a `v*` tag triggers `.github/workflows` to create a draft GitHub release. Versioning is by git tag (consumers `go get` the module), so breaking API changes need a new major/version tag. **The module path must carry the major version suffix (`/v2` today):** Go rejects a v2+ tag whose `go.mod` says otherwise (v2.0.0 was tagged with the unsuffixed path and could not be fetched, hence v2.0.1+). When cutting a new major, change the `module` line and every internal import together; the release workflow fails the tag if they disagree.
 
 ## Architecture
 
