@@ -139,13 +139,25 @@ import (
 s := grpc.NewServer(
 	grpc.ChainUnaryInterceptor(
 		apicoreIC.EnrichContextUnary,
+		apicoreIC.RecoveryUnary,
 		apicoreIC.RequestLoggerUnary,
 	),
 	grpc.ChainStreamInterceptor(
 		apicoreIC.EnrichContextStream,
+		apicoreIC.RecoveryStream,
 		apicoreIC.RequestLoggerStream,
 	),
 )
 ```
 
 Request metadata read: `x-request-id` (generated if absent), `api-key`, `session`, `x-real-ip` (falls back to the peer address). The request id is returned as an `x-request-id` response header.
+
+`RecoveryUnary` / `RecoveryStream` recover from a panic, log it with its stack trace and return `codes.Internal` with a generic message (the panic value is never sent to the client). Use `NewRecoveryUnary(code)` / `NewRecoveryStream(code)` to pick another status code.
+
+### Request id and client IP validation
+
+A client-supplied `x-request-id` is adopted only if it is at most 128 characters of letters, digits and `. _ : -`; otherwise a new id is generated. `x-real-ip` is used only when it is a literal IP address, otherwise the peer address is used. The HTTP `EnrichContext` also writes the final id back to the request's `X-Request-Id` header, so a gateway that forwards request headers carries the same id as the logs and the response.
+
+## errs and gRPC
+
+`errs.ServiceError` implements `GRPCStatus()`, so returning one from a gRPC handler maps it to a status code (`input/*` is `InvalidArgument`, `resource/not_found` is `NotFound`, `functionality/not_implemented` is `Unimplemented`, anything else `Internal`). A property-errors error also carries an `errdetails.BadRequest` with one field violation per message. `NewInternalErr` and `NewDatastoreErr` never include the underlying error in the message; log it at the call site.

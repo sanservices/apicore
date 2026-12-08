@@ -35,15 +35,21 @@ const (
 
 	// MsgProps is error message for malformed input data
 	MsgProps = "problems with input data"
+	// MsgInternal is error message for internal errors
+	MsgInternal = "internal service error"
+	// MsgDatastore is error message for datastore errors
+	MsgDatastore = "datastore error"
 	// MsgNoTemplate is error message for non-existing template
 	MsgNoTemplate = "template not found"
 	// MsgExecTemplate is error message for template that cannot be rendered
 	MsgExecTemplate = "could not compile template & data"
 )
 
-// NewInternalErr is for internal error
-func NewInternalErr(err error) ServiceError {
-	return New(fmt.Sprintf("internal service error - %s", err.Error()), CodeInternal)
+// NewInternalErr is for internal error. The message is generic on purpose: err (often a driver,
+// SQL or upstream error) is never put into the ServiceError, because a ServiceError is sent to
+// API clients as is. Log err at the call site. The parameter is kept for compatibility.
+func NewInternalErr(_ error) ServiceError {
+	return New(MsgInternal, CodeInternal)
 }
 
 // NewNoTemplateErr is error for non-existing template
@@ -84,9 +90,10 @@ func NewTooManyIdentifiersErr(rSrc string, params ...string) ServiceError {
 	return New(msg, CodeOneIdentifier)
 }
 
-// NewDatastoreErr is error of underlying datastore
-func NewDatastoreErr(err error) ServiceError {
-	return New(fmt.Sprintf("datastore error - %s", err.Error()), CodeDatastore)
+// NewDatastoreErr is error of underlying datastore. Like NewInternalErr, the message is generic:
+// err is not included, so log it at the call site.
+func NewDatastoreErr(_ error) ServiceError {
+	return New(MsgDatastore, CodeDatastore)
 }
 
 // NewNotImplementedErr is error for non-implemented functionality

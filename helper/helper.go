@@ -55,7 +55,7 @@ func toServiceError(httpStatusCode int, err error) errs.ServiceError {
 
 	// The raw error (driver, SQL, upstream text...) must not reach the client: callers are
 	// expected to log it before responding.
-	return errs.New("internal service error", errs.CodeInternal)
+	return errs.NewInternalErr(err)
 }
 
 // RespondOk sends a json success response

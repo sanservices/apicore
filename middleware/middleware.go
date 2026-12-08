@@ -20,6 +20,10 @@ func EnrichContext(next echo.HandlerFunc) echo.HandlerFunc {
 
 		ctx, id := reqctx.Enrich(r.Context(), r.Header.Get, r.RemoteAddr)
 
+		// Write the final id back to the request header as well: the client may have sent none (or
+		// an invalid one), and anything that forwards the request headers (a gRPC gateway, a
+		// reverse proxy) must carry the same id as the logs and the response header.
+		r.Header.Set("X-Request-Id", id)
 		c.Response().Header().Set("X-Request-Id", id)
 
 		c.SetRequest(r.WithContext(ctx)) // set context to request and request to echo context

@@ -2,6 +2,7 @@ package reqctx
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -49,5 +50,46 @@ func TestEnrichPeerAddrFallback(t *testing.T) {
 	ctx, _ := Enrich(context.Background(), getter(nil), "9.9.9.9")
 	if got := str(ctx, logger.RemoteAddrKey); got != "9.9.9.9" {
 		t.Errorf("addr = %q, want 9.9.9.9", got)
+	}
+}
+
+func TestEnrichRejectsUnsafeRequestIDs(t *testing.T) {
+	tooLong := strings.Repeat("a", MaxRequestIDLength+1)
+	for name, bad := range map[string]string{
+		"newline":    "abc\nINFO forged",
+		"space":      "abc def",
+		"quote":      `abc"def`,
+		"too long":   tooLong,
+		"non-ascii":  "idé",
+		"semicolon":  "a;b",
+		"whitespace": " ",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, id := Enrich(context.Background(), getter(map[string]string{logger.RequestIDKey: bad}), "")
+			if id == bad || !validRequestID(id) {
+				t.Errorf("unsafe id %q was adopted (got %q)", bad, id)
+			}
+		})
+	}
+}
+
+func TestEnrichAcceptsSafeRequestIDs(t *testing.T) {
+	for _, ok := range []string{"rid", "ios-okhttp.4-3f1c2d9e-aaaa-bbbb", "a:b_c.d-e", strings.Repeat("a", MaxRequestIDLength)} {
+		if _, id := Enrich(context.Background(), getter(map[string]string{logger.RequestIDKey: ok}), ""); id != ok {
+			t.Errorf("safe id %q was replaced by %q", ok, id)
+		}
+	}
+}
+
+func TestEnrichIgnoresInvalidRealIP(t *testing.T) {
+	for _, bad := range []string{"not-an-ip", "1.2.3.4\nforged", "1.2.3.4, 5.6.7.8", "<script>"} {
+		ctx, _ := Enrich(context.Background(), getter(map[string]string{RealIPHeader: bad}), "9.9.9.9")
+		if got := str(ctx, logger.RemoteAddrKey); got != "9.9.9.9" {
+			t.Errorf("x-real-ip %q: addr = %q, want peer fallback", bad, got)
+		}
+	}
+	ctx, _ := Enrich(context.Background(), getter(map[string]string{RealIPHeader: " 2001:db8::1 "}), "9.9.9.9")
+	if got := str(ctx, logger.RemoteAddrKey); got != "2001:db8::1" {
+		t.Errorf("valid IPv6 addr = %q", got)
 	}
 }

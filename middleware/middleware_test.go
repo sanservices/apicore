@@ -126,3 +126,32 @@ func TestRequestLoggerStatus(t *testing.T) {
 		})
 	}
 }
+
+func TestEnrichContextWritesTheFinalIDBackToTheRequest(t *testing.T) {
+	for name, sent := range map[string]string{"none": "", "invalid": "bad id\nx", "valid": "rid-9"} {
+		t.Run(name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			if sent != "" {
+				req.Header.Set(logger.RequestIDKey, sent)
+			}
+			rec := httptest.NewRecorder()
+			c := echo.New().NewContext(req, rec)
+
+			var seen string
+			_ = EnrichContext(func(c *echo.Context) error {
+				seen = c.Request().Header.Get("X-Request-Id")
+				return nil
+			})(c)
+
+			if seen == "" || seen != rec.Header().Get("X-Request-Id") {
+				t.Errorf("request header %q does not match response header %q", seen, rec.Header().Get("X-Request-Id"))
+			}
+			if sent == "rid-9" && seen != "rid-9" {
+				t.Errorf("valid client id replaced: %q", seen)
+			}
+			if name == "invalid" && seen == sent {
+				t.Error("invalid client id was forwarded")
+			}
+		})
+	}
+}
