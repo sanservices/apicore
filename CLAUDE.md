@@ -25,6 +25,9 @@ Five packages that work together around one response contract:
 
 ## Gotchas
 
+- Go is pinned to **1.26.6** in `go.mod` (CI and the release job use `go-version-file: go.mod`). Scan with `GOTOOLCHAIN=go1.26.6 govulncheck ./...`; there is no Snyk CLI in the repo.
+- `ServiceError` is sent to clients as is, so a constructor must never put the underlying error in `Message` (`NewInternalErr`/`NewDatastoreErr` ignore their argument on purpose). Client-supplied `x-request-id` / `x-real-ip` are validated in `internal/reqctx`; keep new client-controlled values out of logs unless validated.
+- `interceptor/recovery.go` and `errs/grpc.go` are the gRPC-facing pieces (panic recovery, `ServiceError.GRPCStatus()`).
 - Context keys are plain strings from `apilogger` (e.g. `logger.RequestIDKey == "x-request-id"`); always use the `logger.*` constants rather than literals.
 - Use `errors.As` (not type assertions) when inspecting errors, so wrapped `ServiceError`/`HTTPError` values are recognized.
 - `RequestLogger` calls `logger.InfoWF`; the logger may need initializing before exercising it in tests.
