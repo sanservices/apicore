@@ -1,9 +1,6 @@
 package middleware
 
 import (
-	"errors"
-	"net/http"
-
 	"github.com/labstack/echo/v5"
 	"github.com/sanservices/apicore/v2/internal/reqctx"
 	logger "github.com/sanservices/apilogger/v2"
@@ -31,28 +28,28 @@ func EnrichContext(next echo.HandlerFunc) echo.HandlerFunc {
 	}
 }
 
-// RequestLogger logs requests
+// RequestLogger logs requests with the status the client will receive and, when the handler
+// returned an error, its text. A returned error is only turned into a response by Echo's error
+// handler after the middleware chain unwinds, so the status is resolved with
+// echo.ResolveResponseStatus instead of read from the (still uncommitted) response.
 func RequestLogger(next echo.HandlerFunc) echo.HandlerFunc {
 	return func(c *echo.Context) error {
 		r := c.Request()
 
 		// Call next handler
 		err := next(c)
-		errCode := http.StatusOK
 
-		if resp, uErr := echo.UnwrapResponse(c.Response()); uErr == nil {
-			errCode = resp.Status
-		}
+		_, status := echo.ResolveResponseStatus(c.Response(), err)
 
-		if httpErr, ok := errors.AsType[*echo.HTTPError](err); ok {
-			errCode = httpErr.Code
-		}
-
-		logger.InfoWF(r.Context(), logger.LogCatReqPath, &logger.Fields{
-			"status": errCode,
+		fields := logger.Fields{
+			"status": status,
 			"url":    r.URL,
 			"method": r.Method,
-		})
+		}
+		if err != nil {
+			fields["error"] = err.Error()
+		}
+		logger.InfoWF(r.Context(), logger.LogCatReqPath, &fields)
 
 		return err
 	}

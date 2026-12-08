@@ -31,20 +31,14 @@ jobs:
               case "$mod" in */v[0-9]*) echo "::error::tag $tag must not use a /vN module path, go.mod has $mod"; exit 1;; esac
             fi
 
-    elease_draft:
+    release_draft:
         name: release
         needs: verify_module_path
         runs-on: ubuntu-latest
+        permissions:
+          contents: write
         steps:
-        - name: Checkout code
-          uses: actions/checkout@v2
-
-        - name: Create Release
-          id: create_release
-          uses: actions/create-release@v1
+        - name: Create draft release
           env:
-            GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # This token is provided by Actions, you do not need to create your own token
-          with:
-            tag_name: ${{ github.ref }}
-            release_name: Release ${{ github.ref }}
-            draft: true
+            GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          run: gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --draft --title "Release ${GITHUB_REF_NAME}" --generate-notes

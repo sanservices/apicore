@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/sanservices/apicore/v2/errs"
@@ -38,5 +39,18 @@ func TestToServiceError(t *testing.T) {
 				t.Errorf("message = %q, want %q", got.Message, tt.wantMsg)
 			}
 		})
+	}
+}
+
+func TestToServiceErrorDoesNotLeakRawErrors(t *testing.T) {
+	raw := errors.New("ORA-00942: table SECRET_TABLE does not exist")
+
+	got := toServiceError(http.StatusInternalServerError, raw)
+
+	if strings.Contains(got.Message, "ORA-00942") || strings.Contains(got.Message, "SECRET_TABLE") {
+		t.Errorf("message leaks the raw error: %q", got.Message)
+	}
+	if got.Code != errs.CodeInternal {
+		t.Errorf("code = %q, want %q", got.Code, errs.CodeInternal)
 	}
 }

@@ -19,7 +19,11 @@ type errorResponse struct {
 	Errors []errs.ServiceError `json:"errors"`
 }
 
-// RespondError sends a json error response
+// RespondError sends a json error response.
+//
+// An error that is (or wraps) an errs.ServiceError is sent as is. Any other error is sent as a
+// generic ServiceError: input/malformed (with the error text) for 400, otherwise a generic
+// internal error WITHOUT the error text, so log respErr before calling this.
 func RespondError(c *echo.Context, httpStatusCode int, respErr error) error {
 	response := errorResponse{
 		Errors: []errs.ServiceError{toServiceError(httpStatusCode, respErr)},
@@ -49,7 +53,9 @@ func toServiceError(httpStatusCode int, err error) errs.ServiceError {
 		return errs.NewInputMalformedErr(err)
 	}
 
-	return errs.NewInternalErr(err)
+	// The raw error (driver, SQL, upstream text...) must not reach the client: callers are
+	// expected to log it before responding.
+	return errs.New("internal service error", errs.CodeInternal)
 }
 
 // RespondOk sends a json success response
