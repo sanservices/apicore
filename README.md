@@ -4,7 +4,7 @@ Package with set of helper functions to create a rest api.
 
 # Installation
 
-Run in yout terminal `go get -u github.com/sanservices/apicore`
+Run in yout terminal `go get -u github.com/sanservices/apicore/v2`
 
 # Description
 
@@ -103,7 +103,7 @@ import (
 	"fmt"
 	"github.com/labstack/echo/v5"
 	echoMW "github.com/labstack/echo/v5/middleware"
-	apicoreMW "github.com/sanservices/apicore/middleware"
+	apicoreMW "github.com/sanservices/apicore/v2/middleware"
 	logger "github.com/sanservices/apilogger/v2"
 )
 
@@ -132,7 +132,7 @@ gRPC equivalents of the `middleware` package. Register them in the same order, f
 
 ```go
 import (
-	apicoreIC "github.com/sanservices/apicore/interceptor"
+	apicoreIC "github.com/sanservices/apicore/v2/interceptor"
 	"google.golang.org/grpc"
 )
 

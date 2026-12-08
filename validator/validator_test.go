@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/sanservices/apicore/errs"
+	"github.com/sanservices/apicore/v2/errs"
 )
 
 func asServiceError(t *testing.T, err error) errs.ServiceError {

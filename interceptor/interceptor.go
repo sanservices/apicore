@@ -6,7 +6,7 @@ package interceptor
 import (
 	"context"
 
-	"github.com/sanservices/apicore/internal/reqctx"
+	"github.com/sanservices/apicore/v2/internal/reqctx"
 	logger "github.com/sanservices/apilogger/v2"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
